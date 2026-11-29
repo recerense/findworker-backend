@@ -103,16 +103,60 @@ Defined in [`app/db/models.py`](file:///home/vishnu/socwhiz/findworker-backend/a
 
 ## 🧪 Testing & Verification
 
-Comprehensive test suite in [`tests/test_customer_api.py`](file:///home/vishnu/socwhiz/findworker-backend/tests/test_customer_api.py):
+Comprehensive backend test suite in [`tests/test_customer_api.py`](file:///home/vishnu/socwhiz/findworker-backend/tests/test_customer_api.py):
 
 ```bash
 cd findworker-backend
 python3 -m pytest tests/test_customer_api.py -v
 ```
-All 11 test cases pass, covering:
-- Customer registration, login, and validation
-- Profile update and address management with IDOR checks
-- Category listing and nearby worker GPS search (Haversine)
-- Service request lifecycle (create, list, accept, reject, cancel, review)
-- In-app notification delivery, unread count, and read status
+
+**All 36 test cases pass (100% pass rate)** covering all 6 domains of Customer Service:
+
+1. **System & Health (2 tests)**:
+   - `test_health_check_endpoint`: Service health probe (`/health`)
+   - `test_root_endpoint`: API metadata and documentation link (`/`)
+
+2. **Authentication & Token Security (9 tests)**:
+   - `test_customer_registration_success`: Registration with valid payload & JWT token generation
+   - `test_customer_registration_duplicate_email`: Rejects duplicate email (400)
+   - `test_customer_registration_duplicate_phone`: Rejects duplicate phone (400)
+   - `test_customer_registration_weak_passwords`: Enforces length >= 8, digits, and letters (422)
+   - `test_customer_registration_invalid_inputs`: Email format & min name length validation (422)
+   - `test_customer_login_success`: Valid login credentials & JWT bearer issuance
+   - `test_customer_login_wrong_password`: Rejects wrong password (401)
+   - `test_customer_login_nonexistent_email`: Rejects unregistered email (401)
+   - `test_customer_login_deactivated_account`: Blocks deactivated customer accounts (403)
+   - `test_auth_missing_and_malformed_tokens`: Rejects missing/malformed Bearer tokens (401)
+   - `test_auth_expired_token`: Rejects expired JWT signatures (401)
+   - `test_auth_worker_role_blocked_from_customer_endpoints`: Prevents worker role from customer endpoints (403)
+
+3. **Customer Profile & Address Management (4 tests)**:
+   - `test_customer_profile_get_and_update`: Retrieve and update profile fields with persistence
+   - `test_customer_addresses_lifecycle_and_default_flag`: Address CRUD and automatic default address swapping
+   - `test_customer_address_coordinate_validation`: Validates latitude and longitude ranges (-90 to 90, -180 to 180) (422)
+   - `test_customer_address_idor_defense`: Customer B cannot delete Customer A's address (404)
+
+4. **Service Discovery & Nearby Worker Search (6 tests)**:
+   - `test_service_categories_catalog_and_filter`: Catalog listing and exclusion of inactive categories
+   - `test_nearby_worker_search_haversine_and_sorting`: GPS proximity calculation and ascending distance sort
+   - `test_nearby_worker_search_filters`: Category, keyword, min_rating, and radius cutoff filters
+   - `test_nearby_worker_search_unavailable_excluded`: Excludes workers with `is_available=False`
+   - `test_nearby_worker_search_coordinate_validation`: Rejects invalid coordinates and radius (422)
+   - `test_worker_profile_detail_and_not_found`: Detailed worker profile with reviews, and 404 for missing IDs
+
+5. **Bookings & Service Requests Lifecycle (8 tests)**:
+   - `test_booking_creation_success_and_pricing`: Validates initial PENDING status, reference format, and price formula
+   - `test_booking_creation_validations`: Rejects past appointment dates, unavailable workers, and invalid work hours
+   - `test_booking_listing_and_filtering`: Filter bookings by status (`PENDING`, `CONFIRMED`, `COMPLETED`)
+   - `test_booking_detail_and_cancellation`: Detail retrieval, cancellation reason recording, and duplicate cancel prevention
+   - `test_booking_reviews_lifecycle_and_constraints`: Completed booking reviews, worker rating recalculation, and duplicate prevention
+   - `test_service_requests_dual_route_crud`: First-class `/api/customer/requests` endpoint CRUD
+   - `test_service_request_accept_workflow`: Accept quote/request transitioning status to `CONFIRMED`
+   - `test_service_request_reject_workflow`: Reject request with mandatory reason transitioning status to `REJECTED`
+   - `test_idor_protection_for_bookings_and_requests`: IDOR defense across get, cancel, accept, reject, and review
+
+6. **Customer Notifications (3 tests)**:
+   - `test_customer_notifications_full_lifecycle`: Unread badge count, listing, single read, read-all, and simulation
+   - `test_notification_idor_and_not_found`: IDOR defense and 404 handling on notification mark-read
+   - `test_notification_auto_generated_from_request_events`: Automated notification generation on request create, accept, reject, cancel
 
