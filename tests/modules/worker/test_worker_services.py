@@ -1,6 +1,7 @@
 import uuid
 
 import pytest
+from unittest.mock import Mock
 
 from app.modules.catalog.models import ServiceCategory
 from app.modules.worker import services
@@ -22,6 +23,17 @@ def worker_profile(db_session, worker_account):
     db_session.add(profile)
     db_session.flush()
     return profile
+
+def mock_commit_failure(monkeypatch, db_session):
+    def fail_commit():
+        raise RuntimeError("Database commit failed")
+
+    rollback_mock = Mock()
+
+    monkeypatch.setattr(db_session, "commit", fail_commit)
+    monkeypatch.setattr(db_session, "rollback", rollback_mock)
+
+    return rollback_mock
 
 
 def test_deactivate_worker_profile(db_session, worker_profile):
@@ -139,3 +151,109 @@ def test_update_worker_pricing_updates_existing_record(db_session, worker_profil
     assert float(result.amount) == 1500.0
     assert result.currency == "USD"
     assert result.notes == "Updated"
+
+
+def test_deactivate_worker_profile_rolls_back_on_error(
+    db_session, worker_profile, monkeypatch
+):
+    rollback_mock = mock_commit_failure(monkeypatch, db_session)
+
+    with pytest.raises(RuntimeError, match="Database commit failed"):
+        services.deactivate_worker_profile(db_session, worker_profile)
+
+    rollback_mock.assert_called_once()
+
+
+def test_update_worker_profile_rolls_back_on_error(
+    db_session, worker_profile, monkeypatch
+):
+    rollback_mock = mock_commit_failure(monkeypatch, db_session)
+
+    with pytest.raises(RuntimeError, match="Database commit failed"):
+        services.update_worker_profile(
+            db_session, worker_profile, {"full_name": "Updated"}
+        )
+
+    rollback_mock.assert_called_once()
+
+
+def test_update_worker_categories_rolls_back_on_error(
+    db_session, worker_profile, monkeypatch
+):
+    suffix = uuid.uuid4().hex[:8]
+
+    category = ServiceCategory(
+        name=f"Electrical-{suffix}",
+        slug=f"electrical-{suffix}",
+    )
+    db_session.add(category)
+    db_session.flush()
+
+    rollback_mock = mock_commit_failure(monkeypatch, db_session)
+
+    with pytest.raises(RuntimeError, match="Database commit failed"):
+        services.update_worker_categories(
+            db_session, worker_profile, [category.id]
+        )
+
+    rollback_mock.assert_called_once()
+
+
+def test_update_worker_skills_rolls_back_on_error(
+    db_session, worker_profile, monkeypatch
+):
+    rollback_mock = mock_commit_failure(monkeypatch, db_session)
+
+    with pytest.raises(RuntimeError, match="Database commit failed"):
+        services.update_worker_skills(
+            db_session, worker_profile, ["Wiring", "Repairs"]
+        )
+
+    rollback_mock.assert_called_once()
+
+
+def test_update_worker_availability_rolls_back_on_error(
+    db_session, worker_profile, monkeypatch
+):
+    rollback_mock = mock_commit_failure(monkeypatch, db_session)
+
+    with pytest.raises(RuntimeError, match="Database commit failed"):
+        services.update_worker_availability(
+            db_session,
+            worker_profile,
+            True,
+            [{"day": "monday", "is_working": True}],
+        )
+
+    rollback_mock.assert_called_once()
+
+
+def test_update_worker_availability_status_rolls_back_on_error(
+    db_session, worker_profile, monkeypatch
+):
+    rollback_mock = mock_commit_failure(monkeypatch, db_session)
+
+    with pytest.raises(RuntimeError, match="Database commit failed"):
+        services.update_worker_availability_status(
+            db_session, worker_profile, True
+        )
+
+    rollback_mock.assert_called_once()
+
+
+def test_update_worker_pricing_rolls_back_on_error(
+    db_session, worker_profile, monkeypatch
+):
+    rollback_mock = mock_commit_failure(monkeypatch, db_session)
+
+    with pytest.raises(RuntimeError, match="Database commit failed"):
+        services.update_worker_pricing(
+            db_session,
+            worker_profile,
+            "hourly",
+            250,
+            "INR",
+            "Basic rate",
+        )
+
+    rollback_mock.assert_called_once()
