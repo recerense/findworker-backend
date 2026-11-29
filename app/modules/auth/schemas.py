@@ -69,14 +69,22 @@ class RegisterRequest(BaseModel):
         return self
 
 
+
 class LoginRequest(BaseModel):
+    account_type: RegistrationType
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
     client_type: ClientTypeSchema = ClientTypeSchema.MOBILE
 
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: EmailStr) -> EmailStr:
+        return value.lower()
+
 
 
 class OTPRequest(BaseModel):
+    account_type: RegistrationType
     destination: str = Field(min_length=8, max_length=255)
     purpose: OTPPurpose
     client_type: ClientTypeSchema = ClientTypeSchema.MOBILE
@@ -114,6 +122,7 @@ class OTPRequest(BaseModel):
             self.destination = normalized
 
         return self
+
 
 
 class OTPVerifyRequest(BaseModel):

@@ -6,8 +6,10 @@ from alembic import context
 from app.core.config import settings
 from app.db.base import Base
 
-from app.modules.auth import models as auth_models
-from app.modules.auth import credential_models, models, otp_models, session_models
+from app.modules.auth import credential_models, models as auth_models, otp_models, session_models
+from app.modules.catalog import models as catalog_models
+from app.modules.worker import models as worker_models
+from app.modules.jobs.models import JobRequest, JobApplication
 
 config = context.config
 
@@ -17,13 +19,24 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 # Use the application's database configuration.
-database_url = (
-    f"postgresql+psycopg://{settings.DB_USER}:{settings.DB_PASSWORD}"
-    f"@{settings.DB_HOST}:{settings.DB_PORT}/{settings.DB_NAME}"
+from sqlalchemy.engine import URL
+
+database_url = URL.create(
+    drivername="postgresql+psycopg",
+    username=settings.DB_USER,
+    password=settings.DB_PASSWORD,
+    host=settings.DB_HOST,
+    port=settings.DB_PORT,
+    database=settings.DB_NAME,
 )
 
+config.set_main_option("sqlalchemy.url", database_url.render_as_string(hide_password=False).replace("%", "%%"))
+
 # Escape percent signs for ConfigParser interpolation.
-config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
+config.set_main_option(
+    "sqlalchemy.url",
+    database_url.render_as_string(hide_password=False).replace("%", "%%"),
+)
 
 
 def run_migrations_offline() -> None:

@@ -9,14 +9,13 @@ from app.modules.auth.services.password_service import hash_password
 
 
 class RegistrationConflictError(Exception):
-    """Raised when an email or phone number is already registered."""
+    """Raised when contact details already exist for this account type."""
 
 
 def register_account(db: Session, registration: RegisterRequest) -> Account:
-    """Register a customer or worker account.
+    """Register a Customer or Worker account independently.
 
-    The caller is responsible for committing or rolling back
-    the database transaction.
+    The caller is responsible for committing or rolling back.
     """
 
     email = (
@@ -34,33 +33,33 @@ def register_account(db: Session, registration: RegisterRequest) -> Account:
     if email is None and phone is None:
         raise ValueError("Email or phone number is required")
 
-    # Check global email uniqueness across Customer and Worker accounts.
+    account_type = AccountType(registration.account_type.value)
+
     if email:
         existing_email = db.execute(
             select(Account.id).where(
-                Account.email == email
+                Account.account_type == account_type,
+                Account.email == email,
             )
         ).scalar_one_or_none()
 
         if existing_email is not None:
             raise RegistrationConflictError(
-                "Email address is already registered"
+                f"Email is already registered for {account_type.value}"
             )
 
-    # Check global phone uniqueness across Customer and Worker accounts.
     if phone:
         existing_phone = db.execute(
             select(Account.id).where(
-                Account.phone == phone
+                Account.account_type == account_type,
+                Account.phone == phone,
             )
         ).scalar_one_or_none()
 
         if existing_phone is not None:
             raise RegistrationConflictError(
-                "Phone number is already registered"
+                f"Phone number is already registered for {account_type.value}"
             )
-
-    account_type = AccountType(registration.account_type.value)
 
     account = Account(
         account_type=account_type,
@@ -74,7 +73,6 @@ def register_account(db: Session, registration: RegisterRequest) -> Account:
     db.add(account)
     db.flush()
 
-    # Create credentials only when a password is supplied.
     if registration.password:
         credential = AccountCredential(
             account_id=account.id,

@@ -2,7 +2,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.modules.auth.models import Account
+from app.modules.auth.models import Account, AccountType
 from app.modules.auth.otp_models import OTPPurpose
 from app.modules.auth.schemas import OTPRequest
 from app.modules.auth.services.otp_challenge_service import (
@@ -18,12 +18,14 @@ class OTPRequestError(Exception):
 def request_otp(db: Session, request: OTPRequest) -> None:
     destination = request.destination
     purpose = request.purpose
+    account_type = AccountType(request.account_type.value)
 
     account = None
 
     if purpose != OTPPurpose.REGISTRATION:
         account = db.execute(
             select(Account).where(
+                Account.account_type == account_type,
                 (
                     Account.phone == destination
                     if purpose in {
@@ -31,14 +33,11 @@ def request_otp(db: Session, request: OTPRequest) -> None:
                         OTPPurpose.VERIFY_PHONE,
                     }
                     else Account.email == destination
-                )
+                ),
             )
         ).scalar_one_or_none()
 
-        if account is None:
-            raise OTPRequestError("Unable to process OTP request")
-
-        if not account.is_active:
+        if account is None or not account.is_active:
             raise OTPRequestError("Unable to process OTP request")
 
         if purpose == OTPPurpose.VERIFY_PHONE and account.phone != destination:
@@ -51,6 +50,7 @@ def request_otp(db: Session, request: OTPRequest) -> None:
         db=db,
         destination=destination,
         purpose=purpose,
+        account_type=account_type,
         account_id=account.id if account else None,
     )
 

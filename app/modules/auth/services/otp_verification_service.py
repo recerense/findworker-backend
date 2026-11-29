@@ -38,7 +38,7 @@ def verify_otp(db: Session, challenge_id: UUID, otp: str) -> tuple[Account, OTPP
 
     account = db.get(Account, challenge.account_id)
 
-    if account is None or not account.is_active:
+    if (account is None or not account.is_active or account.account_type != challenge.account_type):
         return None
 
     if challenge.purpose in {

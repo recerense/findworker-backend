@@ -1,7 +1,13 @@
 
 import enum
 
-from sqlalchemy import Boolean, CheckConstraint, Enum, String
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Enum,
+    Index,
+    String,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -20,6 +26,18 @@ class Account(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "email IS NOT NULL OR phone IS NOT NULL",
             name="ck_accounts_email_or_phone_required",
         ),
+        Index(
+            "uq_accounts_account_type_email",
+            "account_type",
+            "email",
+            unique=True,
+        ),
+        Index(
+            "uq_accounts_account_type_phone",
+            "account_type",
+            "phone",
+            unique=True,
+        ),
     )
 
     account_type: Mapped[AccountType] = mapped_column(
@@ -33,15 +51,11 @@ class Account(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     email: Mapped[str | None] = mapped_column(
         String(255),
-        unique=True,
-        index=True,
         nullable=True,
     )
 
     phone: Mapped[str | None] = mapped_column(
         String(20),
-        unique=True,
-        index=True,
         nullable=True,
     )
 
@@ -65,4 +79,3 @@ class Account(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         server_default="false",
         nullable=False,
     )
-

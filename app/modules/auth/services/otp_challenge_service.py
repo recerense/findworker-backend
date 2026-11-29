@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 # Registers the Account model with SQLAlchemy metadata.
-from app.modules.auth.models import Account  # noqa: F401
+from app.modules.auth.models import Account, AccountType  # noqa: F401
 from app.modules.auth.otp_models import OTPChallenge, OTPPurpose
 from app.modules.auth.services.otp_service import (
     OTP_EXPIRY_SECONDS,
@@ -17,7 +17,14 @@ from app.modules.auth.services.otp_service import (
 )
 
 
-def create_otp_challenge(db: Session, destination: str, purpose: OTPPurpose, account_id: uuid.UUID | None = None) -> tuple[OTPChallenge, str]:
+
+def create_otp_challenge(
+    db: Session,
+    destination: str,
+    purpose: OTPPurpose,
+    account_type: AccountType,
+    account_id: uuid.UUID | None = None,
+) -> tuple[OTPChallenge, str]:
     """Create and persist an OTP challenge.
 
     The caller is responsible for committing the transaction.
@@ -30,6 +37,7 @@ def create_otp_challenge(db: Session, destination: str, purpose: OTPPurpose, acc
     challenge = OTPChallenge(
         id=challenge_id,
         account_id=account_id,
+        account_type=account_type,
         destination=destination,
         purpose=purpose,
         otp_hash=hash_otp(otp, challenge_id),
@@ -43,6 +51,7 @@ def create_otp_challenge(db: Session, destination: str, purpose: OTPPurpose, acc
     db.flush()
 
     return challenge, otp
+
 
 
 

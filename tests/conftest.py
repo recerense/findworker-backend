@@ -41,3 +41,17 @@ def customer_account(db_session: Session) -> Account:
     db_session.flush()
 
     return account
+
+@pytest.fixture
+def worker_account(db_session: Session) -> Account:
+    """Create a worker account for authentication tests."""
+
+    account = Account(
+        account_type=AccountType.WORKER,
+        email=f"{uuid.uuid4()}@example.com",
+    )
+
+    db_session.add(account)
+    db_session.flush()
+
+    return account

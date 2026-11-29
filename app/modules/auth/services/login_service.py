@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.auth.credential_models import AccountCredential
-from app.modules.auth.models import Account
+from app.modules.auth.models import Account, AccountType
 from app.modules.auth.schemas import LoginRequest
 from app.modules.auth.session_models import ClientType
 from app.modules.auth.services.password_service import verify_password
@@ -22,14 +22,20 @@ class ContactNotVerifiedError(Exception):
     """Raised when an account has no verified contact method."""
 
 
-def login_with_email(db: Session, login: LoginRequest, ip_address: str | None = None, user_agent: str | None = None) -> tuple[Account, str, str]:
-    """Authenticate using email and password and create a session.
+def login_with_email(
+    db: Session,
+    login: LoginRequest,
+    ip_address: str | None = None,
+    user_agent: str | None = None,
+) -> tuple[Account, str, str]:
+    """Authenticate using email, account type, and password.
 
     The caller is responsible for committing or rolling back.
     Returns account, access token, and refresh token.
     """
 
     email = str(login.email).strip().lower()
+    account_type = AccountType(login.account_type.value)
 
     statement = (
         select(Account, AccountCredential)
@@ -37,7 +43,10 @@ def login_with_email(db: Session, login: LoginRequest, ip_address: str | None = 
             AccountCredential,
             AccountCredential.account_id == Account.id,
         )
-        .where(Account.email == email)
+        .where(
+            Account.email == email,
+            Account.account_type == account_type,
+        )
     )
 
     result = db.execute(statement).one_or_none()

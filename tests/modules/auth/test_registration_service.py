@@ -1,4 +1,3 @@
-
 import pytest
 import secrets
 
@@ -68,33 +67,36 @@ def test_register_with_phone_only(db_session):
     assert account.is_phone_verified is False
 
 
-def test_duplicate_email_rejected_across_account_types(db_session):
-    first = register_account(
+def test_same_email_allowed_across_account_types(db_session):
+    email = "shared@example.com"
+
+    customer = register_account(
         db_session,
         RegisterRequest(
             account_type="CUSTOMER",
-            email="duplicate@example.com",
-            password="Password123",
+            email=email,
+            password="CustomerPass123",
         ),
     )
 
-    with pytest.raises(RegistrationConflictError):
-        register_account(
-            db_session,
-            RegisterRequest(
-                account_type="WORKER",
-                email="duplicate@example.com",
-                password="Password123",
-            ),
-        )
+    worker = register_account(
+        db_session,
+        RegisterRequest(
+            account_type="WORKER",
+            email=email,
+            password="WorkerPass123",
+        ),
+    )
 
-    assert first.account_type == AccountType.CUSTOMER
+    assert customer.id != worker.id
+    assert customer.account_type == AccountType.CUSTOMER
+    assert worker.account_type == AccountType.WORKER
 
 
-def test_duplicate_phone_rejected_across_account_types(db_session):
+def test_same_phone_allowed_across_account_types(db_session):
     phone = generate_test_phone()
 
-    register_account(
+    customer = register_account(
         db_session,
         RegisterRequest(
             account_type="CUSTOMER",
@@ -102,14 +104,17 @@ def test_duplicate_phone_rejected_across_account_types(db_session):
         ),
     )
 
-    with pytest.raises(RegistrationConflictError):
-        register_account(
-            db_session,
-            RegisterRequest(
-                account_type="WORKER",
-                phone=phone,
-            ),
-        )
+    worker = register_account(
+        db_session,
+        RegisterRequest(
+            account_type="WORKER",
+            phone=phone,
+        ),
+    )
+
+    assert customer.id != worker.id
+    assert customer.account_type == AccountType.CUSTOMER
+    assert worker.account_type == AccountType.WORKER
 
 
 def test_password_is_hashed(db_session):
@@ -146,3 +151,47 @@ def test_new_account_contacts_are_unverified(db_session):
     assert account.is_email_verified is False
     assert account.is_phone_verified is False
     assert account.is_active is True
+
+
+def test_duplicate_email_rejected_within_same_account_type(db_session):
+    email = "duplicate-customer@example.com"
+
+    register_account(
+        db_session,
+        RegisterRequest(
+            account_type="CUSTOMER",
+            email=email,
+            password="Password123",
+        ),
+    )
+
+    with pytest.raises(RegistrationConflictError):
+        register_account(
+            db_session,
+            RegisterRequest(
+                account_type="CUSTOMER",
+                email=email,
+                password="Password456",
+            ),
+        )
+
+
+def test_duplicate_phone_rejected_within_same_account_type(db_session):
+    phone = generate_test_phone()
+
+    register_account(
+        db_session,
+        RegisterRequest(
+            account_type="WORKER",
+            phone=phone,
+        ),
+    )
+
+    with pytest.raises(RegistrationConflictError):
+        register_account(
+            db_session,
+            RegisterRequest(
+                account_type="WORKER",
+                phone=phone,
+            ),
+        )

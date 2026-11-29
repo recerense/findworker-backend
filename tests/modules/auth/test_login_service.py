@@ -38,6 +38,7 @@ def test_login_with_email_success(
         email=customer_account.email,
         password="Password123",
         client_type=ClientType.MOBILE.value,
+        account_type="CUSTOMER",
     )
 
     account, access_token, refresh_token = login_with_email(
@@ -69,6 +70,7 @@ def test_login_rejects_incorrect_password(
     login = LoginRequest(
         email=customer_account.email,
         password="WrongPassword123",
+        account_type="CUSTOMER",
     )
 
     with pytest.raises(InvalidCredentialsError):
@@ -79,6 +81,7 @@ def test_login_rejects_unknown_email(db_session):
     login = LoginRequest(
         email="unknown@example.com",
         password="Password123",
+        account_type="CUSTOMER",
     )
 
     with pytest.raises(InvalidCredentialsError):
@@ -100,6 +103,7 @@ def test_login_rejects_unverified_account(
     login = LoginRequest(
         email=customer_account.email,
         password="Password123",
+        account_type="CUSTOMER",
     )
 
     with pytest.raises(ContactNotVerifiedError):
@@ -116,6 +120,104 @@ def test_login_rejects_inactive_account(
     login = LoginRequest(
         email=customer_account.email,
         password="Password123",
+        account_type="CUSTOMER",
+    )
+
+    with pytest.raises(InvalidCredentialsError):
+        login_with_email(db_session, login)
+
+
+
+def test_customer_and_worker_login_with_shared_email(db_session):
+    from app.modules.auth.models import Account, AccountType
+
+    email = "shared-login@example.com"
+
+    customer = Account(
+        account_type=AccountType.CUSTOMER,
+        email=email,
+        is_email_verified=True,
+    )
+
+    worker = Account(
+        account_type=AccountType.WORKER,
+        email=email,
+        is_email_verified=True,
+    )
+
+    db_session.add_all([customer, worker])
+    db_session.flush()
+
+    db_session.add_all([
+        AccountCredential(
+            account_id=customer.id,
+            password_hash=hash_password("CustomerPass123"),
+        ),
+        AccountCredential(
+            account_id=worker.id,
+            password_hash=hash_password("WorkerPass123"),
+        ),
+    ])
+    db_session.flush()
+
+    customer_login = LoginRequest(
+        account_type="CUSTOMER",
+        email=email,
+        password="CustomerPass123",
+    )
+
+    worker_login = LoginRequest(
+        account_type="WORKER",
+        email=email,
+        password="WorkerPass123",
+    )
+
+    customer_result, _, _ = login_with_email(db_session, customer_login)
+    worker_result, _, _ = login_with_email(db_session, worker_login)
+
+    assert customer_result.id == customer.id
+    assert worker_result.id == worker.id
+    assert customer_result.id != worker_result.id
+
+
+def test_customer_password_cannot_login_as_worker(db_session):
+    from app.modules.auth.models import Account, AccountType
+
+    email = "shared-password-test@example.com"
+
+    customer = Account(
+        account_type=AccountType.CUSTOMER,
+        email=email,
+        is_email_verified=True,
+    )
+
+    worker = Account(
+        account_type=AccountType.WORKER,
+        email=email,
+        is_email_verified=True,
+    )
+
+    db_session.add_all([customer, worker])
+    db_session.flush()
+
+    db_session.add(
+        AccountCredential(
+            account_id=customer.id,
+            password_hash=hash_password("CustomerPass123"),
+        )
+    )
+    db_session.add(
+        AccountCredential(
+            account_id=worker.id,
+            password_hash=hash_password("WorkerPass456"),
+        )
+    )
+    db_session.flush()
+
+    login = LoginRequest(
+        account_type="WORKER",
+        email=email,
+        password="CustomerPass123",
     )
 
     with pytest.raises(InvalidCredentialsError):

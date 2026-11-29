@@ -15,6 +15,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, UUIDPrimaryKeyMixin
+from app.modules.auth.models import AccountType 
 
 
 class OTPPurpose(str, enum.Enum):
@@ -39,6 +40,11 @@ class OTPChallenge(UUIDPrimaryKeyMixin, Base):
         ForeignKey("accounts.id", ondelete="CASCADE"),
         nullable=True,
         index=True,
+    )
+
+    account_type: Mapped[AccountType | None] = mapped_column(
+    Enum(AccountType, name="account_type", native_enum=True),
+    nullable=True,
     )
 
     destination: Mapped[str] = mapped_column(
